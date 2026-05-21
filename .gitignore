@@ -1,0 +1,3 @@
+.env
+# Loại trừ file dữ liệu lớn của bài thực hành 5
+data/financial_anomaly_data.csv
