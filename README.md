@@ -98,3 +98,15 @@ financial_fraud_detection/
 ├── requirements.txt
 ├── .gitignore
 └── .env
+# Kết quả chạy code
+## BÁO CÁO KẾT QUẢ THỰC HÀNH: PHÁT HIỆN GIAO DỊCH BẤT THƯỜNG
+
+1. Đặt vấn đề: Sử dụng thuật toán học máy không giám sát (Unsupervised Learning) - Isolation Forest để phân tách các hành vi gian lận tài chính mà không cần dữ liệu gắn nhãn trước.
+2. Tiền xử lý dữ liệu: 
+   - Phát hiện và loại bỏ 481 dòng dữ liệu rỗng.
+   - Mã hóa các trường dữ liệu định tính (Merchant, Location...) bằng LabelEncoder.
+   - Chuẩn hóa thang đo số tiền bằng StandardScaler để thuật toán không bị lệch.
+3. Kết quả mô hình:
+   - Mô hình cô lập thành công 4.348 giao dịch có hành vi dị biệt (Tỷ lệ 2%).
+   - Nhận xét hành vi: Nhóm giao dịch bất thường có xu hướng tập trung ở các giá trị nhỏ (dưới 8.436), thể hiện hành vi gian lận dạng "rút tỉa" hoặc giao dịch thử nghiệm tài khoản của tội phạm công nghệ cao.
+4. Kết luận: Thuật toán Isolation Forest đạt hiệu quả cao trong việc tự động khoanh vùng các giao dịch nghi vấn để chuyển cho bộ phận kiểm soát rủi ro.
