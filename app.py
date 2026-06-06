@@ -2,202 +2,125 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import os
-from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.preprocessing import LabelEncoder
 from sklearn.ensemble import IsolationForest
 import matplotlib.pyplot as plt
 import seaborn as sns
-import requests
 
-# 1. CẤU HÌNH BAN ĐẦU
-st.set_page_config(page_title="Hệ Thống Kiểm Soát Gian Lận Toàn Diện", layout="wide", page_icon="🛡️")
+st.set_page_config(page_title="Fraud Detection", page_icon="🛡️", layout="wide")
 
-# CSS tùy biến giao diện cho chuyên nghiệp hơn
 st.markdown("""
-    <style>
-    .main-title {font-size:38px !important; font-weight: bold; color: #1E3A8A; text-align: center; margin-bottom: 20px;}
-    .metric-box {background-color: #F3F4F6; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 2px 2px 5px rgba(0,0,0,0.05);}
-    .stTabs [data-baseweb="tab"] {font-size: 18px; font-weight: bold; padding: 10px 20px;}
-    </style>
+<style>
+div[data-testid="metric-container"]{
+border:1px solid #e5e7eb;
+border-radius:10px;
+padding:10px;
+}
+</style>
 """, unsafe_allow_html=True)
 
-# ĐÃ SỬA THÀNH unsafe_allow_html Ở DÒNG NÀY ĐỂ HẾT LỖI DÒNG 23
-st.markdown('<div class="main-title">🛡️ HỆ THỐNG PHÂN TÍCH & GIÁM SÁT RỦI RO TÀI CHÍNH TOÀN DIỆN</div>', unsafe_allow_html=True)
+st.markdown("<h1 style='text-align:center;color:#1E3A8A'>🛡️ HỆ THỐNG PHÁT HIỆN GIAO DỊCH BẤT THƯỜNG</h1>", unsafe_allow_html=True)
+st.caption("Đồ án Khoa học Dữ liệu - Isolation Forest")
 
-# 2. ĐỌC DỮ LIỆU (FILE TẢI LÊN HOẶC FILE MẶC ĐỊNH)
-current_dir = os.path.dirname(os.path.abspath(__file__))
-default_file_path = os.path.join(current_dir, "data", "financial_anomaly_data.csv")
+st.sidebar.header("⚙️ Cấu hình")
+contamination = st.sidebar.slider("Tỷ lệ bất thường", 0.005, 0.05, 0.02, 0.005)
 
-# Thanh Sidebar bên trái
-st.sidebar.header("🔑 Cấu Hình Hệ Thống")
-uploaded_file = st.sidebar.file_uploader("📤 Tải lên file dữ liệu mới (.csv)", type=["csv"])
+file_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "financial_anomaly_data.csv")
 
-# Nhập API Key OpenAI để kích hoạt tính năng phân tích thông minh
-openai_key = st.sidebar.text_input("🤖 OpenAI API Key (Tùy chọn)", type="password", help="Dán API Key OpenAI của bạn vào để kích hoạt trợ lý ảo phân tích kết quả.")
+if not os.path.exists(file_path):
+    st.error("Không tìm thấy file dữ liệu")
+    st.stop()
 
-st.sidebar.markdown("---")
-st.sidebar.header("⚙️ Cấu Hình Mô Hình AI")
-contamination = st.sidebar.slider("Tỷ lệ bất thường giả định (Contamination)", 0.005, 0.05, 0.02, step=0.005)
+df_raw = pd.read_csv(file_path)
+df = df_raw.copy()
 
-# Đọc file dữ liệu dựa trên lựa chọn của người dùng
-if uploaded_file is not None:
-    df_raw = pd.read_csv(uploaded_file)
-    st.sidebar.success("🎉 Đã tải lên file của bạn thành công!")
-else:
-    if os.path.exists(default_file_path):
-        df_raw = pd.read_csv(default_file_path)
-        st.sidebar.info("📂 Đang sử dụng cơ sở dữ liệu mẫu của hệ thống.")
-    else:
-        df_raw = None
-        st.error("❌ Không tìm thấy nguồn dữ liệu nào. Vui lòng tải file .csv ở sidebar.")
+df.drop_duplicates(inplace=True)
+df.dropna(inplace=True)
 
-# 3. XỬ LÝ KHI CÓ DỮ LIỆU
-if df_raw is not None:
-    
-    # --- TIỀN XỬ LÝ & HUÂN LUYỆN MÔ HÌNH ---
-    df = df_raw.copy()
-    encoders = {}
-    text_columns = ["Merchant", "TransactionType", "Location"]
-    for col in text_columns:
-        if col in df.columns:
-            encoder = LabelEncoder()
-            df[col] = encoder.fit_transform(df[col].astype(str))
-            encoders[col] = encoder
+encoders = {}
+for col in ["Merchant", "TransactionType", "Location"]:
+    le = LabelEncoder()
+    df[col] = le.fit_transform(df[col].astype(str))
+    encoders[col] = le
 
-    if "Timestamp" in df.columns:
-        df["Timestamp"] = pd.to_datetime(df["Timestamp"], errors='coerce')
-        df["Hour"] = df["Timestamp"].dt.hour
-    else:
-        if "Hour" not in df.columns:
-            df["Hour"] = 12 # Giá trị mặc định nếu file tải lên không có thời gian
-            
-    feature_cols = ["Amount", "Merchant", "TransactionType", "Location", "Hour"]
-    # Kiểm tra xem file tải lên có đủ các cột cần thiết không
-    if all(col in df.columns for col in feature_cols):
-        X = df[feature_cols].copy()
-        scaler = StandardScaler()
-        X_scaled = scaler.fit_transform(X)
+df["Timestamp"] = pd.to_datetime(df["Timestamp"], errors="coerce")
+df["Hour"] = df["Timestamp"].dt.hour.fillna(0)
 
-        model = IsolationForest(contamination=contamination, random_state=42, n_estimators=100)
-        df_raw["Anomaly"] = model.fit_predict(X_scaled)
-        df_raw["Anomaly_Score"] = model.decision_function(X_scaled)
+X = df[["Amount", "Merchant", "TransactionType", "Location", "Hour"]]
 
-        anomalies = df_raw[df_raw["Anomaly"] == -1]
-        normal = df_raw[df_raw["Anomaly"] == 1]
-        
-        # --- CHIA TÊN CÁC TAB CHỨC NĂNG CHUYÊN NGHIỆP ---
-        tab1, tab2, tab3 = st.tabs(["📊 Tổng Overview & Quét AI", "🔍 Kiểm Tra Giao Dịch Live", "🤖 Trợ Lý Báo Cáo GPT"])
+model = IsolationForest(contamination=contamination, random_state=42)
+df["Anomaly"] = model.fit_predict(X)
+df["Score"] = model.decision_function(X)
 
-        # =========================================================
-        # TAB 1: TỔNG QUAN VÀ THỐNG KÊ TOÀN CỤC
-        # =========================================================
-        with tab1:
-            st.write("### 📈 Kết quả phân tích rủi ro hệ thống")
-            
-            # Sử dụng đúng unsafe_allow_html cho các hộp Metric
-            c1, c2, c3 = st.columns(3)
-            with c1:
-                st.markdown(f'<div class="metric-box">🔹 <b>TỔNG GIAO DỊCH QUÉT</b><br><span style="font-size:24px;color:#1E3A8A;font-weight:bold;">{len(df_raw):,}</span></div>', unsafe_allow_html=True)
-            with c2:
-                st.markdown(f'<div class="metric-box">🚨 <b>PHÁT HIỆN NGHI VẤN</b><br><span style="font-size:24px;color:#DC2626;font-weight:bold;">{len(anomalies):,}</span> ({contamination*100:.1f}%)</div>', unsafe_allow_html=True)
-            with c3:
-                st.markdown(f'<div class="metric-box">✅ <b>GIAO DỊCH AN TOÀN</b><br><span style="font-size:24px;color:#16A34A;font-weight:bold;">{len(normal):,}</span></div>', unsafe_allow_html=True)
-            
-            st.write("#### 📊 Biểu đồ phân định vùng rủi ro")
-            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 4.5))
-            ax1.scatter(normal.index[:5000], normal["Amount"][:5000], color="#3B82F6", s=10, alpha=0.4, label="An toàn")
-            ax1.scatter(anomalies.index[:500], anomalies["Amount"][:500], color="#EF4444", s=25, marker="X", label="Gian lận")
-            ax1.set_title("Vùng phân bổ dòng tiền giao dịch")
-            ax1.legend()
-            
-            sns.histplot(data=df_raw, x="Anomaly_Score", hue="Anomaly", kde=True, palette={1: "#3B82F6", -1: "#EF4444"}, bins=30, ax=ax2)
-            ax2.set_title("Biểu đồ mật độ điểm bảo mật mật thiết")
-            st.pyplot(fig)
+anomalies = df[df["Anomaly"] == -1]
+normal = df[df["Anomaly"] == 1]
 
-            st.write("#### 🚨 Top 50 giao dịch rủi ro cao nhất cần kiểm toán gấp")
-            st.dataframe(anomalies.sort_values(by="Anomaly_Score")[["TransactionID", "Amount", "Location", "TransactionType", "Anomaly_Score"]].head(50), use_container_width=True)
+tab1, tab2 = st.tabs(["📊 Tổng quan", "🔍 Kiểm tra giao dịch"])
 
-        # =========================================================
-        # TAB 2: KIỂM TRA LIVE TỪNG GIAO DỊCH
-        # =========================================================
-        with tab2:
-            st.write("### 🔍 Nhập thông tin để kiểm tra điểm bảo mật tức thì")
-            st.info("Nhập các thông số giao dịch độc lập để kiểm định phản hồi của lõi AI Isolation Forest.")
-            
-            col_in1, col_in2, col_in3, col_in4, col_in5 = st.columns(5)
-            with col_in1:
-                input_amount = st.number_input("Số tiền ($)", min_value=1.0, value=2500.0)
-            with col_in2:
-                input_merchant = st.selectbox("Đối tác (Merchant)", list(df_raw["Merchant"].unique()))
-            with col_in3:
-                input_type = st.selectbox("Loại hình giao dịch", list(df_raw["TransactionType"].unique()))
-            with col_in4:
-                input_location = st.selectbox("Địa điểm thực hiện", list(df_raw["Location"].unique()))
-            with col_in5:
-                input_hour = st.slider("Khung giờ (Giờ)", 0, 23, 2)
+with tab1:
 
-            if st.button("💻 Kích hoạt kiểm tra thời gian thực", type="primary"):
-                try:
-                    u_merchant = encoders["Merchant"].transform([input_merchant])[0]
-                    u_type = encoders["TransactionType"].transform([input_type])[0]
-                    u_location = encoders["Location"].transform([input_location])[0]
-                    
-                    user_vector = np.array([[input_amount, u_merchant, u_type, u_location, input_hour]])
-                    user_vector_scaled = scaler.transform(user_vector)
-                    
-                    live_pred = model.predict(user_vector_scaled)[0]
-                    live_score = model.decision_function(user_vector_scaled)[0]
-                    
-                    st.write("#### Kết quả định vị hành vi:")
-                    if live_pred == -1:
-                        st.error(f"🚨 **PHÁT HIỆN DẤU HIỆU GIAN LẬN!** (Mức độ an toàn: {live_score:.4f})")
-                        st.write("⚠️ **Khuyến nghị:** Giao dịch này có hành vi lệch chuẩn nghiêm trọng. Hệ thống đề xuất TẠM KHÓA.")
-                    else:
-                        st.success(f"✅ **GIAO DỊCH AN TOÀN CHUẨN XÁC.** (Mức độ an toàn: {live_score:.4f})")
-                except Exception as e:
-                    st.error(f"Mã hóa lỗi do dữ liệu file mới không tương thích: {e}")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Tổng giao dịch", len(df))
+    c2.metric("Bất thường", len(anomalies))
+    c3.metric("Bình thường", len(normal))
 
-        # =========================================================
-        # TAB 3: TRỢ LÝ AI GPT BÁO CÁO (KẾT NỐI API KEY)
-        # =========================================================
-        with tab3:
-            st.write("### 🤖 Trợ lý phân tích rủi ro cấp cao (Được vận hành bởi GPT)")
-            st.write("Tính năng này sẽ gom dữ liệu 5 giao dịch nguy hiểm nhất gửi lên OpenAI để AI tự động viết văn bản báo cáo giải trình lý do bất thường.")
-            
-            if not openai_key:
-                st.warning("🔑 Vui lòng nhập OpenAI API Key của bạn ở thanh thanh công cụ bên trái để mở khóa tính năng cao cấp này nhé!")
-            else:
-                if st.button("✍️ Yêu cầu Trợ lý AI lập báo cáo giám định", type="primary"):
-                    with st.spinner("🤖 Trợ lý AI đang nghiên cứu dữ liệu và soạn thảo văn bản..."):
-                        sample_data = anomalies.sort_values(by="Anomaly_Score").head(5)[["TransactionID", "Amount", "Location", "TransactionType"]].to_string()
-                        
-                        headers = {
-                            "Authorization": f"Bearer {openai_key}",
-                            "Content-Type": "application/json"
-                        }
-                        
-                        payload = {
-                            "model": "gpt-4o-mini",
-                            "messages": [
-                                {
-                                    "role": "system", 
-                                    "content": "Bạn là một chuyên gia kiểm toán tài chính và phân tích dữ liệu hàng đầu hệ thống ngân hàng."
-                                },
-                                {
-                                    "role": "user", 
-                                    "content": f"Hãy viết một đoạn báo cáo phân tích ngắn gọn, chuyên nghiệp bằng tiếng Việt nhận xét về danh sách các giao dịch bị thuật toán AI đánh dấu là gian lận sau đây. Đưa ra cảnh báo cho ban giám đốc ngân hàng:\n{sample_data}"
-                                }
-                            ],
-                            "temperature": 0.7
-                        }
-                        
-                        try:
-                            response = requests.post("https://api.openai.com/v1/chat/completions", json=payload, headers=headers)
-                            result = response.json()
-                            ai_report = result["choices"][0]["message"]["content"]
-                            
-                            st.write("#### 📝 BÁO CÁO TỪ TRỢ LÝ KIỂM TOÁN AI:")
-                            st.info(ai_report)
-                        except Exception as e:
-                            st.error(f"Không thể kết nối API hoặc API Key của bạn bị sai/hết hạn. Chi tiết: {e}")
-    else:
-        st.error("❌ Cấu trúc các cột trong file .csv mới không khớp với bộ thuộc tính Feature cũ của mô hình. Vui lòng kiểm tra lại cột Amount, Merchant, TransactionType, Location!")
+    st.markdown("---")
+
+    st.subheader("📋 10 giao dịch đầu tiên")
+    st.dataframe(df_raw.head(10), width="stretch")
+
+    st.markdown("---")
+
+    st.subheader("📈 Thông tin mô hình")
+    st.info("Isolation Forest sử dụng các thuộc tính: Amount, Merchant, TransactionType, Location, Hour để phát hiện giao dịch bất thường.")
+
+    st.subheader("📊 Biểu đồ phân tích")
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+
+    ax1.scatter(normal.index, normal["Amount"], s=8, label="Normal")
+    ax1.scatter(anomalies.index, anomalies["Amount"], s=15, color="red", label="Anomaly")
+    ax1.set_title("Fraud Detection")
+    ax1.legend()
+
+    sns.histplot(data=df, x="Score", hue="Anomaly", bins=30, kde=True, ax=ax2)
+    ax2.set_title("Decision Score Distribution")
+
+    st.pyplot(fig)
+
+    st.subheader("🚨 Top 30 giao dịch bất thường")
+
+    st.dataframe(
+        anomalies.sort_values("Score")[["TransactionID", "Amount", "Location", "TransactionType", "Score"]].head(30),
+        width="stretch"
+    )
+
+with tab2:
+
+    st.subheader("🔍 Kiểm tra giao dịch")
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+
+    amount = c1.number_input("Amount", min_value=1.0, value=1000.0)
+    merchant = c2.selectbox("Merchant", df_raw["Merchant"].unique())
+    transaction_type = c3.selectbox("Type", df_raw["TransactionType"].unique())
+    location = c4.selectbox("Location", df_raw["Location"].unique())
+    hour = c5.slider("Hour", 0, 23, 12)
+
+    if st.button("Kiểm tra"):
+
+        user_data = np.array([[
+            amount,
+            encoders["Merchant"].transform([merchant])[0],
+            encoders["TransactionType"].transform([transaction_type])[0],
+            encoders["Location"].transform([location])[0],
+            hour
+        ]])
+
+        pred = model.predict(user_data)[0]
+        score = model.decision_function(user_data)[0]
+
+        if pred == -1:
+            st.error(f"🚨 Giao dịch bất thường | Score = {score:.4f}")
+        else:
+            st.success(f"✅ Giao dịch bình thường | Score = {score:.4f}")

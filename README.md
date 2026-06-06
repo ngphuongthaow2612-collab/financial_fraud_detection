@@ -1,112 +1,174 @@
-# DỰ ÁN PHÁT HIỆN GIAN LẬN TÀI CHÍNH
+# BÁO CÁO DỰ ÁN PHÁT HIỆN GIAO DỊCH GIAN LẬN TÀI CHÍNH BẰNG MACHINE LEARNING
+
+## 1. Giới thiệu đề tài
+
+Trong lĩnh vực tài chính, số lượng giao dịch phát sinh mỗi ngày rất lớn nên việc kiểm tra thủ công các giao dịch gian lận gặp nhiều khó khăn.
+
+Vì vậy, em thực hiện dự án xây dựng hệ thống phát hiện giao dịch bất thường bằng Machine Learning nhằm hỗ trợ nhận diện sớm các giao dịch có dấu hiệu rủi ro.
+
+Hệ thống được xây dựng bằng Python và triển khai giao diện Web bằng Streamlit.
 
 ---
 
-# 1. Giới thiệu dự án
+## 2. Mục tiêu dự án
 
-Dự án này được xây dựng nhằm phát hiện các giao dịch tài chính bất thường bằng kỹ thuật Machine Learning trong Python.
-
-Hệ thống sẽ phân tích dữ liệu giao dịch và xác định các giao dịch đáng ngờ dựa trên hành vi bất thường.
-
-Trong dự án, thuật toán Isolation Forest được sử dụng để phát hiện anomaly (giao dịch bất thường).
-
-Isolation Forest được lựa chọn vì đây là thuật toán rất phù hợp cho bài toán phát hiện gian lận tài chính và dữ liệu bất thường. Thuật toán có khả năng phát hiện các điểm dữ liệu khác biệt mà không cần dữ liệu gắn nhãn trước.
-
-Ngoài ra, Isolation Forest có các ưu điểm:
-
-- Xử lý tốt dữ liệu lớn
-- Tốc độ chạy nhanh
-- Không cần dữ liệu train có nhãn
-- Hiệu quả cao trong anomaly detection
-- Phù hợp với dữ liệu giao dịch tài chính
-
-Trong bài toán này, các giao dịch bất thường thường có:
-
-- Số tiền khác thường
-- Thời gian giao dịch bất thường
-- Địa điểm giao dịch lạ
-- Loại giao dịch hiếm gặp
-
-Isolation Forest sẽ giúp cô lập các giao dịch khác biệt đó để xác định các giao dịch đáng ngờ.
+* Phân tích dữ liệu giao dịch tài chính.
+* Xây dựng mô hình phát hiện giao dịch bất thường.
+* Trực quan hóa kết quả bằng biểu đồ.
+* Xây dựng website demo hỗ trợ kiểm tra giao dịch theo thời gian thực.
 
 ---
 
-# 2. Mục tiêu dự án
+## 3. Chuẩn bị môi trường và công cụ
 
-Mục tiêu của dự án:
+### Tạo môi trường ảo
 
-- Đọc và phân tích dữ liệu giao dịch tài chính
-- Tiền xử lý dữ liệu
-- Phát hiện giao dịch bất thường
-- Trực quan hóa dữ liệu bằng biểu đồ
-- Áp dụng Machine Learning vào bài toán thực tế
+Để quản lý thư viện và tránh xung đột phiên bản, em tạo môi trường ảo bằng Anaconda:
 
----
+```bash
+conda create -n fraud_env_th5 python=3.11
+conda activate fraud_env_th5
+```
 
-# 3. Thông tin Dataset
+Sau đó kết nối môi trường ảo với VS Code để lập trình và chạy dự án.
 
-Dataset chứa dữ liệu giao dịch tài chính với các cột:
+### Công cụ sử dụng
 
-| Tên cột | Ý nghĩa |
-|---|---|
-| Timestamp | Thời gian giao dịch |
-| TransactionID | Mã giao dịch |
-| AccountID | Mã tài khoản |
-| Amount | Số tiền giao dịch |
-| Merchant | Tên cửa hàng/đơn vị |
-| TransactionType | Loại giao dịch |
-| Location | Địa điểm giao dịch |
-
----
-
-# 4. Công nghệ sử dụng
-
-Dự án sử dụng:
-
-- Python
-- Pandas
-- Matplotlib
-- Scikit-learn
-- Anaconda
-- VS Code
-- GitHub
+* Python
+* VS Code
+* Anaconda
+* Pandas
+* Scikit-learn
+* Matplotlib
+* Seaborn
+* Streamlit
+* GitHub
 
 ---
 
-# 5. Thuật toán sử dụng
+## 4. Dataset sử dụng
 
-## Isolation Forest
+Bộ dữ liệu gồm các thông tin giao dịch tài chính:
 
-Isolation Forest là thuật toán Machine Learning dùng để phát hiện dữ liệu bất thường (anomaly detection).
+| Cột dữ liệu     | Ý nghĩa             |
+| --------------- | ------------------- |
+| Timestamp       | Thời gian giao dịch |
+| TransactionID   | Mã giao dịch        |
+| AccountID       | Mã tài khoản        |
+| Amount          | Số tiền giao dịch   |
+| Merchant        | Đơn vị giao dịch    |
+| TransactionType | Loại giao dịch      |
+| Location        | Địa điểm giao dịch  |
 
-Thuật toán hoạt động bằng cách cô lập các điểm dữ liệu khác biệt so với dữ liệu bình thường.
-
-Trong dự án này, thuật toán được dùng để phát hiện các giao dịch tài chính đáng ngờ.
+Bộ dữ liệu được lựa chọn vì chứa các đặc trưng thường được sử dụng trong bài toán phát hiện gian lận tài chính.
 
 ---
 
-# 6. Cấu trúc Project
+## 5. Xây dựng mô hình
 
-```plaintext
-financial_fraud_detection/
-│
-├── data/
-│   └── financial_anomaly_data.csv
-│
-├── main.py
-├── README.md
-├── requirements.txt
-├── .gitignore
-└── .env
-# Kết quả chạy code
-## BÁO CÁO KẾT QUẢ THỰC HÀNH: PHÁT HIỆN GIAO DỊCH BẤT THƯỜNG
+### Tiền xử lý dữ liệu
 
-1. Đặt vấn đề: Sử dụng thuật toán học máy không giám sát (Unsupervised Learning) - Isolation Forest để phân tách các hành vi gian lận tài chính mà không cần dữ liệu gắn nhãn trước.
-2. Tiền xử lý dữ liệu: 
-   - Phát hiện và loại bỏ 481 dòng dữ liệu rỗng.
-   - Mã hóa các trường dữ liệu định tính (Merchant, Location...) bằng LabelEncoder.
-   - Chuẩn hóa thang đo số tiền bằng StandardScaler để thuật toán không bị lệch.
-3. Kết quả mô hình:
-   - Mô hình cô lập thành công 4.348 giao dịch có hành vi dị biệt (Tỷ lệ 2%).
-   - Nhận xét hành vi: Nhóm giao dịch bất thường có xu hướng tập trung ở các giá trị nhỏ (dưới 8.436), thể hiện hành vi gian lận dạng "rút tỉa" hoặc giao dịch thử nghiệm tài khoản của tội phạm công nghệ cao.
-4. Kết luận: Thuật toán Isolation Forest đạt hiệu quả cao trong việc tự động khoanh vùng các giao dịch nghi vấn để chuyển cho bộ phận kiểm soát rủi ro.
+Trước khi huấn luyện mô hình, em thực hiện:
+
+* Xóa dữ liệu trùng lặp.
+* Xóa dữ liệu bị thiếu.
+* Chuyển đổi các cột dạng chữ sang dạng số bằng LabelEncoder.
+* Chuyển đổi cột Timestamp sang định dạng thời gian.
+* Trích xuất thêm thuộc tính Hour (giờ giao dịch).
+
+### Chọn đặc trưng
+
+Các đặc trưng được sử dụng:
+
+* Amount
+* Merchant
+* TransactionType
+* Location
+* Hour
+
+### Thuật toán sử dụng
+
+Em sử dụng thuật toán Isolation Forest.
+
+Lý do lựa chọn:
+
+* Không cần dữ liệu gắn nhãn.
+* Phù hợp với bài toán Anomaly Detection.
+* Tốc độ xử lý nhanh.
+* Hiệu quả trên tập dữ liệu lớn.
+
+Isolation Forest hoạt động bằng cách cô lập các điểm dữ liệu khác biệt. Những điểm càng dễ bị cô lập thì càng có khả năng là giao dịch bất thường.
+
+---
+
+## 6. Kết quả thực nghiệm
+
+Sau khi huấn luyện mô hình:
+
+* Tổng số giao dịch: 217.441
+* Giao dịch bất thường phát hiện được: khoảng 4.348
+* Tỷ lệ bất thường: khoảng 2%
+
+Kết quả cho thấy mô hình có khả năng xác định các giao dịch có hành vi khác biệt so với phần lớn dữ liệu còn lại.
+
+---
+
+## 7. Trực quan hóa kết quả
+
+Hệ thống xây dựng hai biểu đồ:
+
+### Biểu đồ phân loại giao dịch
+
+* Màu xanh: giao dịch bình thường.
+* Màu đỏ: giao dịch bất thường.
+
+Giúp quan sát trực quan các giao dịch bị mô hình đánh dấu.
+
+### Biểu đồ Decision Score
+
+Thể hiện mức độ rủi ro của từng giao dịch.
+
+* Điểm càng thấp → khả năng gian lận càng cao.
+* Điểm càng cao → giao dịch càng an toàn.
+
+---
+
+## 8. Xây dựng Website Demo
+
+Sau khi hoàn thành mô hình Machine Learning, em triển khai giao diện Web bằng Streamlit.
+
+Website gồm hai chức năng chính:
+
+### Tổng quan hệ thống
+
+Hiển thị:
+
+* Tổng số giao dịch.
+* Số giao dịch bất thường.
+* Số giao dịch bình thường.
+* Các biểu đồ trực quan.
+* Danh sách giao dịch rủi ro cao.
+
+### Kiểm tra giao dịch
+
+Người dùng nhập:
+
+* Số tiền giao dịch.
+* Merchant.
+* Loại giao dịch.
+* Địa điểm.
+* Thời gian giao dịch.
+
+Hệ thống sẽ dự đoán giao dịch là bình thường hay bất thường và hiển thị mức độ rủi ro tương ứng.
+
+---
+
+## 9. Kết luận
+
+Dự án đã xây dựng thành công hệ thống phát hiện giao dịch bất thường bằng thuật toán Isolation Forest.
+
+Kết quả cho thấy mô hình có khả năng tự động phát hiện các giao dịch nghi vấn mà không cần dữ liệu gắn nhãn trước.
+
+Bên cạnh đó, website Streamlit giúp người dùng dễ dàng theo dõi kết quả phân tích và kiểm tra giao dịch theo thời gian thực.
+
+Trong tương lai, hệ thống có thể được mở rộng bằng các thuật toán nâng cao như Random Forest, XGBoost hoặc Deep Learning để tăng độ chính xác.
