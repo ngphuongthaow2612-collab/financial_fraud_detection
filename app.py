@@ -58,7 +58,6 @@ normal = df[df["Anomaly"] == 1]
 tab1, tab2 = st.tabs(["📊 Tổng quan", "🔍 Kiểm tra giao dịch"])
 
 with tab1:
-
     c1, c2, c3 = st.columns(3)
     c1.metric("Tổng giao dịch", len(df))
     c2.metric("Bất thường", len(anomalies))
@@ -89,14 +88,11 @@ with tab1:
     st.pyplot(fig)
 
     st.subheader("🚨 Top 30 giao dịch bất thường")
-
-    st.dataframe(
-        anomalies.sort_values("Score")[["TransactionID", "Amount", "Location", "TransactionType", "Score"]].head(30),
-        width="stretch"
+    st.dataframe(anomalies.sort_values("Score")[["TransactionID", "Amount", "Location", "TransactionType", "Score"]].head(30),
+                 width="stretch"
     )
 
 with tab2:
-
     st.subheader("🔍 Kiểm tra giao dịch")
 
     c1, c2, c3, c4, c5 = st.columns(5)
@@ -108,7 +104,6 @@ with tab2:
     hour = c5.slider("Hour", 0, 23, 12)
 
     if st.button("Kiểm tra"):
-
         user_data = np.array([[
             amount,
             encoders["Merchant"].transform([merchant])[0],
@@ -124,3 +119,43 @@ with tab2:
             st.error(f"🚨 Giao dịch bất thường | Score = {score:.4f}")
         else:
             st.success(f"✅ Giao dịch bình thường | Score = {score:.4f}")
+
+        # --- PHẦN TÍCH HỢP AI ĐƯỢC ĐƯA VÀO ĐÂY ĐỂ ĐẢM BẢO ĐÃ CÓ PRED VÀ SCORE ---
+        st.markdown("---")
+        st.subheader("🤖 Trợ lý AI Phân tích Giao dịch")
+
+        from google import genai
+        client = genai.Client(api_key="AIzaSyCrJGzaQU7JL_rpBj1IiyWjjDXQZ-ERh_k")
+
+        trang_thai = "Bất thường (Nghi vấn gian lận)" if pred == -1 else "Bình thường"
+
+        prompt_gui_ai = f"""
+        Bạn là một chuyên gia kiểm toán và phân tích rủi ro gian lận tài chính.
+        Hãy phân tích giao dịch sau đây dựa trên kết quả từ mô hình Machine Learning và giải thích bằng tiếng Việt:
+        
+        Thông tin chi tiết giao dịch:
+        - Số tiền: {amount}
+        - Cửa hàng (Merchant): {merchant}
+        - Loại giao dịch: {transaction_type}
+        - Địa điểm: {location}
+        - Giờ giao dịch: {hour} giờ
+        
+        Kết quả từ mô hình phát hiện:
+        - Trạng thái mô hình đánh giá: {trang_thai}
+        - Điểm số rủi ro (Decision Score): {score:.4f}
+        
+        Yêu cầu:
+        1. Đưa ra nhận xét ngắn gọn về độ bất thường (ví dụ về mặt thời gian, số tiền hoặc địa điểm nếu có rủi ro).
+        2. Gợi ý 2 hành động tiếp theo cho kế toán/kiểm toán viên xử lý ca này.
+        """
+        
+        with st.spinner("🤖 AI đang phân tích sâu chứng từ..."):
+            try:
+                response = client.models.generate_content(
+                    model='gemini-2.5-flash',
+                    contents=prompt_gui_ai,
+                )
+                st.info(response.text)
+                
+            except Exception as e:
+                st.error(f"Lỗi kết nối AI: {e}")
